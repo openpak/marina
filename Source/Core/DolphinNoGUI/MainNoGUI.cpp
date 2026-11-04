@@ -6,8 +6,13 @@
 #include <OptionParser.h>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <openpak/network_profile.h>
+#include <openpak/platform.h>
 
 #ifndef _WIN32
 #include <unistd.h>
@@ -15,12 +20,17 @@
 #include <windows.h>
 #endif
 
+#include "Common/FileUtil.h"
+#include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
+#include "Common/Version.h"
 #include "Core/Boot/Boot.h"
 #include "Core/BootManager.h"
+#include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
 #include "Core/DolphinAnalytics.h"
 #include "Core/Host.h"
+#include "Core/IOS/Network/IP/OpenPakRedirect.h"
 #include "Core/System.h"
 
 #include "UICommon/CommandLineParse.h"
@@ -276,6 +286,44 @@ int main(const int argc, char* argv[])
     UICommon::ShutdownControllers();
     UICommon::Shutdown();
   });
+
+  // OpenPak: one conditional request at launch (never per game), off the boot path: what
+  // is OpenPak, and what should this emulator send it? Offline it keeps the
+  // last-known-good or the compiled-in list. Mirrors the fetch in
+  // DolphinQt/OpenPak/OpenPak.cpp Init (nogui signs in nowhere and syncs no saves; the
+  // resolver still needs its profile).
+  openpak::Platform::SetDirectories(File::GetUserPath(D_CONFIG_IDX),
+                                    File::GetUserPath(D_CACHE_IDX));
+  openpak::Platform::SetClient("dolphin", Common::GetScmDescStr());
+  // The website is read once, before the first request (the library keeps it for the run).
+  if (const std::string website = Config::Get(Config::MAIN_OPENPAK_WEBSITE); !website.empty())
+  {
+#ifdef _WIN32
+    _putenv_s("OPENPAK_API", website.c_str());
+#else
+    setenv("OPENPAK_API", website.c_str(), 1);
+#endif
+  }
+  std::thread([] {
+    const auto applied = openpak::NetworkProfile::Fetch("wii");
+    if (applied.source == openpak::NetworkProfile::Source::BuiltIn)
+    {
+      INFO_LOG_FMT(IOS_NET, "OpenPak network profile: built-in ({}); compiled-in list in use",
+                   applied.error.empty() ? "no fetch result" : applied.error);
+      return;
+    }
+    std::vector<std::string> suffixes = applied.profile.suffixes;
+    suffixes.insert(suffixes.end(), applied.profile.exact.begin(), applied.profile.exact.end());
+    Core::OpenPakRedirect::SetRedirectSuffixes(suffixes);
+    Core::OpenPakRedirect::SetNeverRedirect(applied.profile.never);
+    Core::OpenPakRedirect::SetRedirectOverrides(applied.profile.overrides);
+    if (!applied.profile.server_address.empty())
+      Core::OpenPakRedirect::SetServerAddress(applied.profile.server_address);
+    INFO_LOG_FMT(IOS_NET, "OpenPak network profile: {} version {}: {} redirect names to {}{}",
+                 openpak::NetworkProfile::SourceName(applied.source), applied.profile.version,
+                 suffixes.size(), Core::OpenPakRedirect::ServerAddress(),
+                 applied.error.empty() ? "" : " (" + applied.error + ")");
+  }).detach();
 
   if (save_state_path && !game_specified)
   {

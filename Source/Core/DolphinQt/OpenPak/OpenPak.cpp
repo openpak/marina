@@ -99,18 +99,31 @@ std::filesystem::path WiiSaveDir(u64 title_id)
       Common::GetTitleDataPath(title_id, Common::FromWhichRoot::Configured));
 }
 
-// Applies a fetched (or cached) profile to the resolver: redirect suffixes and, when the
-// profile carries one, the server address. The built-in source leaves the compiled-in list
-// and MAIN_WII_OPENPAK_SERVER alone -- they are the fallback, not a second copy.
+// Applies a fetched (or cached) profile to the resolver: redirect suffixes, `never`
+// names, per-name overrides and, when the profile carries one, the server address.
+// The built-in source leaves the compiled-in list and MAIN_WII_OPENPAK_SERVER
+// alone -- they are the fallback, not a second copy.
 void ApplyNetworkProfile(const openpak::NetworkProfile::Result& applied)
 {
-  if (applied.source == openpak::NetworkProfile::Source::BuiltIn)
+  using openpak::NetworkProfile::Source;
+  using openpak::NetworkProfile::SourceName;
+  if (applied.source == Source::BuiltIn)
+  {
+    INFO_LOG_FMT(IOS_NET, "OpenPak network profile: built-in ({}); compiled-in list in use",
+                 applied.error.empty() ? "no fetch result" : applied.error);
     return;
+  }
   std::vector<std::string> suffixes = applied.profile.suffixes;
   suffixes.insert(suffixes.end(), applied.profile.exact.begin(), applied.profile.exact.end());
   Core::OpenPakRedirect::SetRedirectSuffixes(suffixes);
+  Core::OpenPakRedirect::SetNeverRedirect(applied.profile.never);
+  Core::OpenPakRedirect::SetRedirectOverrides(applied.profile.overrides);
   if (!applied.profile.server_address.empty())
     Core::OpenPakRedirect::SetServerAddress(applied.profile.server_address);
+  INFO_LOG_FMT(IOS_NET, "OpenPak network profile: {} version {}: {} redirect names to {}{}",
+               SourceName(applied.source), applied.profile.version, suffixes.size(),
+               Core::OpenPakRedirect::ServerAddress(),
+               applied.error.empty() ? "" : " (" + applied.error + ")");
 }
 
 QString SourceWord(openpak::NetworkProfile::Source source)

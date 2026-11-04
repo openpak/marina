@@ -39,6 +39,7 @@ PRIVATE
   core
   uicommon
   cpp-optparse
+  openpak::client
 )
 
 if(APPLE)

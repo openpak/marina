@@ -820,9 +820,8 @@ static std::string OpenPakHostname(const std::string& hostname)
 {
   if (!Config::Get(Config::MAIN_WII_OPENPAK_ENABLE))
     return hostname;
-  if (Core::OpenPakRedirect::RedirectSuffixMatch(hostname))
-    return Core::OpenPakRedirect::ServerAddress();
-  return hostname;
+  const auto resolved = Core::OpenPakRedirect::Resolve(hostname);
+  return resolved.value_or(hostname);
 }
 
 IPCReply NetIPTopDevice::HandleInetAToNRequest(const IOCtlRequest& request)
