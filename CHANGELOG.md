@@ -3,6 +3,18 @@
 Only OpenPak's changes are listed; everything else is upstream Dolphin. `git log` stays the
 source of truth.
 
+## v0.1.3 — 2026-12-26
+
+- Linux x86_64 releases are now self-contained portable bundles (`scripts/marina/bundle-linux.sh`),
+  fixing launch failures on Arch Linux, Fedora, SteamOS, and other distributions with newer
+  FFmpeg, mbedTLS, miniupnpc, LLVM, or Qt 6 shared library versions (`openpak/marina#1`):
+  - Bundle non-base-ABI shared libraries (Qt 6, FFmpeg and codecs, OpenSSL, etc.) and Qt 6
+    XCB/Wayland plugins with `$ORIGIN` RPATHs and `qt.conf`
+  - Disable unused `ENABLE_LLVM` and `ENABLE_TESTS` in release builds and link bundled
+    `mbedtls` and `miniupnpc` statically
+  - Ship a real `Sys/` data directory and license files instead of build-host symlinks,
+    plus top-level `./marina` / `./dolphin-emu` launchers, `.sha256`, and `.manifest.json`
+
 ## v0.1.1 — 2026-11-29
 
 - Cherry-picked 14 upstream Dolphin Tier 1 bug, crash, and security fixes:

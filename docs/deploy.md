@@ -2,9 +2,23 @@
 
 ## Downloads
 
-No public build yet. The release workflow runs on `v*.*.*` tags, but no
-release has been published and none is advertised. Releases would appear at
+Tagged releases (`v*.*.*`) and rolling `nightly` pre-releases are published at
 https://github.com/openpak/marina/releases.
+
+### Linux portable bundle
+
+The Linux x86_64 release tarball (`dolphin-openpak-<tag>-linux-x86_64.tar.gz`) is
+packaged by `scripts/marina/bundle-linux.sh` as a self-contained portable bundle
+(Ubuntu 24.04 / glibc 2.39 baseline):
+
+- Bundled non-base-ABI shared libraries (Qt 6, FFmpeg, OpenSSL, etc.) and Qt 6
+  XCB/Wayland plugins with `$ORIGIN` RPATHs and `qt.conf`, so it runs across
+  Ubuntu, Debian, Fedora, Arch, and SteamOS without distro-locked SONAMEs.
+- Static bundled `mbedtls` and `miniupnpc` (`-DUSE_SYSTEM_MBEDTLS=OFF -DUSE_SYSTEM_MINIUPNPC=OFF`)
+  and `-DENABLE_LLVM=OFF` so the release does not depend on `libLLVM`.
+- Real `Sys/` data directory beside `usr/bin/dolphin-emu` (no build-host symlinks).
+- Extract anywhere and launch `./marina` (or `./dolphin-emu`). Each tarball ships
+  with a `.sha256` checksum and `.manifest.json`.
 
 ## Build from source
 
